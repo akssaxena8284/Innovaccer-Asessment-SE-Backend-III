@@ -66,3 +66,11 @@ def admin_page(request: Request, login: HTTPBasicCredentials | None = Depends(ba
     if caller is None or caller.role != "admin":
         raise HTTPException(401, "admin key required", {"WWW-Authenticate": "Basic"})
     return caller
+
+
+def reader_page(request: Request, login: HTTPBasicCredentials | None = Depends(basic)):
+    """Any key as the password. Never public, because the page shows member names."""
+    caller = _lookup(request, login.password if login else None)
+    if caller is None:
+        raise HTTPException(401, "API key required", {"WWW-Authenticate": "Basic"})
+    return caller

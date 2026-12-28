@@ -108,3 +108,15 @@ CREATE TABLE IF NOT EXISTS merge_audit (
     at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, id)
 );
+
+-- Append-only, so the newest row is the current setting and the rest are its history.
+CREATE TABLE IF NOT EXISTS priority_setting (
+    tenant_id text NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
+    enabled boolean NOT NULL,
+    boost double precision NOT NULL,
+    window_days int NOT NULL,
+    actor text NOT NULL,
+    at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, id)
+);

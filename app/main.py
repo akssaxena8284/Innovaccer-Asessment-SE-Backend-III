@@ -5,8 +5,11 @@ import time
 import uuid
 from collections import Counter
 from contextlib import asynccontextmanager
+from dataclasses import asdict
+from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -14,7 +17,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Histogram, generate_latest
 from prometheus_client import Counter as Metric
 from pydantic import BaseModel, Field
 
-from app import admin_page, auth, logs, priority, store
+from app import admin_page, auth, logs, priority, store, today_page
 from app.ingest import BadEnvelope, decide, ingest
 from app.merge import formal_names
 from app.validate import clean_phone
@@ -234,3 +237,93 @@ def get_worklist(
         "suppressed": Counter(reason for r in rows for reason in r["data"]["suppressed_by"]),
         "items": items[offset : offset + limit],
     }
+
+
+# --- Today's 20 -------------------------------------------------------------
+
+TODAY_SIZE = 20
+PLAN_ZONE = ZoneInfo("America/New_York")  # Georgia and the Carolinas, not the server's zone.
+
+
+def current_settings(tenant):
+    history = store.priority_history(tenant)
+    if not history:
+        return priority.Settings()
+    return priority.Settings(*(history[0][k] for k in ("enabled", "boost", "window_days")))
+
+
+def build_today(tenant, as_of, care_manager):
+    """Ranked from the golden records on every request. Nothing is cached, so nothing is stale."""
+    as_of = as_of or datetime.now(PLAN_ZONE).date()
+    settings = current_settings(tenant)
+    boost = priority.boost_for(settings, as_of)
+    rows = store.caseload(tenant, care_manager) if care_manager else store.everyone(tenant)
+    if care_manager and not rows:
+        raise HTTPException(404, "care manager not found")
+    records = [{**r["data"], "golden_id": r["golden_id"]} for r in rows]
+    ranked = priority.rank([r for r in records if priority.can_call(r)], boost)
+    left_out = Counter(reason for r in records for reason in r["suppressed_by"])
+    for record in records:
+        if record["contactable"] and not priority.can_call(record):
+            action = priority.next_action(record)
+            reason = {"find_phone": "needs_phone", "text": "text_only"}.get(action, "no_gap")
+            left_out[reason if record["gaps"] else "no_gap"] += 1
+    return {
+        "as_of": as_of,
+        "days_left": priority.days_left(as_of),
+        "boost_active": boost != 1.0,
+        "boost": boost,
+        "care_manager": care_manager,
+        "callable": len(ranked),
+        "left_out": left_out,
+        "items": [
+            {
+                "rank": number,
+                "golden_id": record["golden_id"],
+                "score": round(priority.score(record, boost), 2),
+                "care_manager": record["care_manager"],
+                **{name: record[name] for name in WORKLIST_FIELDS},
+            }
+            for number, record in enumerate(ranked[:TODAY_SIZE], 1)
+        ],
+    }
+
+
+@app.get("/v1/today")
+def get_today(
+    as_of: date | None = None,
+    care_manager: str | None = None,
+    caller: auth.Caller = Depends(auth.reader),
+):
+    """The 20 members to call today. as_of shows the list as another date would rank it."""
+    return build_today(caller.tenant, as_of, care_manager)
+
+
+@app.get("/today", response_class=HTMLResponse)
+def get_today_page(
+    as_of: date | None = None,
+    care_manager: str | None = None,
+    caller: auth.Caller = Depends(auth.reader_page),
+):
+    return today_page.render(build_today(caller.tenant, as_of, care_manager))
+
+
+class PrioritySettings(BaseModel):
+    enabled: bool
+    boost: float = Field(ge=1, le=10, allow_inf_nan=False)
+    window_days: int = Field(ge=0, le=366)
+
+
+@app.get("/v1/admin/priority-settings")
+def get_priority_settings(caller: auth.Caller = Depends(auth.admin)):
+    return {
+        "current": asdict(current_settings(caller.tenant)),
+        "history": store.priority_history(caller.tenant),
+    }
+
+
+@app.put("/v1/admin/priority-settings")
+def put_priority_settings(body: PrioritySettings, caller: auth.Caller = Depends(auth.admin)):
+    """Takes effect on the next request. Send enabled=false to turn the boost off."""
+    store.save_priority(caller.tenant, priority.Settings(**body.model_dump()), caller.actor)
+    return {"current": body}

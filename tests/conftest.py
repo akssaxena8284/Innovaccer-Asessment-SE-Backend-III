@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from app import store
 from app.main import app
 
-TABLES = "ingest_run, source_version, reject, issue, member_identity, golden_record, match_state, match_decision, merge_audit"
+TABLES = "ingest_run, source_version, reject, issue, member_identity, golden_record, match_state, match_decision, merge_audit, priority_setting"
 
 
 @pytest.fixture

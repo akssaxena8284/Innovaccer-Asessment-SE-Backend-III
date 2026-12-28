@@ -300,6 +300,28 @@ def caseload(tenant, care_manager):
     )
 
 
+def everyone(tenant):
+    return _rows(_GOLDEN + " WHERE g.tenant_id = %s", (tenant,))
+
+
+def priority_history(tenant):
+    """Newest first. Empty means the defaults apply."""
+    return _rows(
+        "SELECT enabled, boost, window_days, actor, at FROM priority_setting"
+        " WHERE tenant_id = %s ORDER BY id DESC LIMIT 20",
+        (tenant,),
+    )
+
+
+def save_priority(tenant, settings, actor):
+    with _pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO priority_setting (tenant_id, enabled, boost, window_days, actor)"
+            " VALUES (%s, %s, %s, %s, %s)",
+            (tenant, settings.enabled, settings.boost, settings.window_days, actor),
+        )
+
+
 def status(tenant):
     counts = _rows(
         "SELECT (SELECT count(*) FROM member_identity WHERE tenant_id = %(t)s) AS source_members,"
