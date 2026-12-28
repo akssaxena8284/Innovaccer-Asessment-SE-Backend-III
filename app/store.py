@@ -159,6 +159,10 @@ def save_golden(conn, tenant, golden):
         " WHERE member_identity.anchor <> excluded.anchor",
         [(tenant, mbr_id, g["anchor"]) for g in changed for mbr_id in g["mbr_ids"]],
     )
+    if changed or gone:
+        # Without fresh statistics, reads right after a bulk load get a nested-loop plan that
+        # took 110 s for one caseload in the 97,000-member load test.
+        conn.execute("ANALYZE golden_record, member_identity")
     return len(changed) + len(gone)
 
 

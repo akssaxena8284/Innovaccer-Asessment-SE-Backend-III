@@ -59,6 +59,8 @@ CREATE TABLE IF NOT EXISTS member_identity (
     UNIQUE (tenant_id, public_id)
 );
 
+CREATE INDEX IF NOT EXISTS identity_anchor ON member_identity (tenant_id, anchor);
+
 CREATE TABLE IF NOT EXISTS golden_record (
     tenant_id text NOT NULL,
     anchor text NOT NULL,
