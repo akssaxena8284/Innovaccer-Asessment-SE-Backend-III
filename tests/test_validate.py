@@ -87,3 +87,8 @@ def test_claim_service_date_after_received_date_is_flagged():
 def test_claim_without_code_is_rejected():
     with pytest.raises(Rejected, match="code_invalid"):
         clean_claim(claim(code=""))
+
+
+def test_unstorable_characters_are_removed():
+    cleaned, _ = clean_member(member(last_name="Te\0st\ud800 case"), SNAPSHOT)
+    assert cleaned["last_name"] == "Test case"

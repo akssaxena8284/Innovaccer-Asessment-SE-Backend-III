@@ -6,7 +6,7 @@ deceased status fail closed: if we cannot read them, the member is not contacted
 """
 
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 MEASURES = ("CBP", "COL-E", "EED")
 MEMBER_ID = re.compile(r"SYN-M-\d{6}")
@@ -36,11 +36,15 @@ def parse_time(raw):
         parsed = datetime.fromisoformat(raw)
     except (TypeError, ValueError):
         return None
-    return parsed.astimezone(timezone.utc) if parsed.tzinfo else None
+    return parsed.astimezone(UTC) if parsed.tzinfo else None
 
 
 def _text(raw):
-    return " ".join(raw.split()) if isinstance(raw, str) and raw.strip() else None
+    if not isinstance(raw, str):
+        return None
+    # NUL and lone surrogates are legal in JSON but Postgres cannot store them.
+    storable = raw.replace("\0", "").encode("utf-8", "ignore").decode()
+    return " ".join(storable.split()) or None
 
 
 def _require_member_id(raw):
