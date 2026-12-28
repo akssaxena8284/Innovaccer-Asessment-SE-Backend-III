@@ -7,6 +7,20 @@ All bundled data is synthetic.
 On the supplied export: **115 source members become 112 golden records, and 103 of them can be
 contacted.** Six are opted out and three are deceased.
 
+## Live demo
+
+- Status page: https://cedar-ridge-members.onrender.com/admin
+- API docs: https://cedar-ridge-members.onrender.com/docs. Select **Authorize** and enter `demo-reader`
+  under `APIKeyHeader`. This key can only read the synthetic data.
+
+```sh
+curl -G -H "X-API-Key: demo-reader" --data-urlencode "care_manager=Alvarez R." \
+  https://cedar-ridge-members.onrender.com/v1/worklist
+```
+
+The care managers are Alvarez R., Brooks T., Farouk S., Gomez L., Huang J. and Jackson D. The host is on a
+free plan, so the first request after a quiet period can take about a minute.
+
 ## Run it
 
 ```sh
