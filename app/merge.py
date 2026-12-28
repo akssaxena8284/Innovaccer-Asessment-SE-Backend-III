@@ -180,12 +180,12 @@ def _survive(ids, versions, claims, issues):
         if len({repr(d[name]) for d in current.values() if d[name] is not None}) > 1:
             issues.append((anchor, f"{name}_conflict"))
 
-    take("open_gaps", by_snapshot, "union_at_newest_snapshot")
-    measures = set(record.pop("open_gaps") or [])
-    for data in current.values():
-        measures |= set(data["open_gaps"] or [])
+    readable = {m: d["open_gaps"] for m, d in current.items() if d["open_gaps"] is not None}
+    if not readable:  # Nothing readable in the newest snapshot: keep the last known gaps.
+        known = next((v.data for v in by_snapshot if v.data["open_gaps"] is not None), None)
+        readable = {known["mbr_id"]: known["open_gaps"]} if known else {}
     record["gaps"] = []
-    for measure in sorted(measures):
+    for measure in sorted({m for gaps in readable.values() for m in gaps}):
         evidence = sorted(
             {
                 (c["code"], c["service_date"])
@@ -196,6 +196,7 @@ def _survive(ids, versions, claims, issues):
         record["gaps"].append(
             {
                 "measure": measure,
+                "reported_by": sorted(m for m, gaps in readable.items() if measure in gaps),
                 "status": "possibly_closed" if evidence else "open",
                 "evidence": [{"code": c, "service_date": d} for c, d in evidence],
             }

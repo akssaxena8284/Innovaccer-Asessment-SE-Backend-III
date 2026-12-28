@@ -1,6 +1,7 @@
 """Integration tests against a real Postgres."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -175,3 +176,25 @@ def test_bookmarked_id_still_works_after_a_merge(client, admin):
     ingest(client, admin, member(1, first_name="Bill"))
     found = client.get(f"/v1/members/{bookmark}", headers=admin).json()
     assert found["mbr_ids"] == ["SYN-M-000001", "SYN-M-000002"]
+
+
+def test_concurrent_identical_ingests_store_everything_once(client, admin):
+    with ThreadPoolExecutor(4) as workers:
+        runs = list(
+            workers.map(
+                lambda _: client.post("/v1/ingest", json=export(), headers=admin).json(), range(4)
+            )
+        )
+    assert sorted(r["inserted"] for r in runs) == [0, 0, 0, 119]
+    assert len(dump()["golden_record"]) == 112
+
+
+def test_failure_midway_leaves_nothing_behind_and_retry_works(client, admin, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr("app.store.save_issues", lambda *_: 1 / 0)
+        response = client.post("/v1/ingest", json=export(), headers=admin)
+        assert response.status_code == 500
+    assert dump()["source_version"] == [] and dump()["golden_record"] == []
+    runs = client.get("/v1/admin/status", headers=admin).json()["runs"]
+    assert runs[0]["status"] == "failed"
+    assert client.post("/v1/ingest", json=export(), headers=admin).json()["inserted"] == 119

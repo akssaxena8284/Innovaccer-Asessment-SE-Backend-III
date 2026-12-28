@@ -120,3 +120,12 @@ def test_metrics(client, admin):
     ingest(client, admin, member(1), "junk")
     text = client.get("/metrics").text
     assert "ingest_records_total" in text and "http_request_seconds" in text
+
+
+def test_admin_page_times_are_really_utc():
+    from datetime import datetime, timedelta, timezone
+
+    from app.admin_page import _cell
+
+    local = datetime(2026, 12, 28, 23, 0, tzinfo=timezone(timedelta(hours=8)))
+    assert _cell(local) == "2026-12-28 15:00:00 UTC"

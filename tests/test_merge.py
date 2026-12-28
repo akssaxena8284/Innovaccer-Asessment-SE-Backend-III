@@ -123,6 +123,15 @@ def test_tied_conflicts_are_kept_visible():
     assert {code for _, code in result.issues} == {"open_gaps_conflict", "care_manager_conflict"}
 
 
+def test_each_gap_names_the_records_that_reported_it():
+    other = member(2, first_name="Bill", open_gaps=["CBP", "EED"])
+    record = only(golden(v(member(1)), v(other)))
+    assert {g["measure"]: g["reported_by"] for g in record["gaps"]} == {
+        "CBP": ["SYN-M-000001", "SYN-M-000002"],
+        "EED": ["SYN-M-000002"],
+    }
+
+
 # --- consent and deceased ---------------------------------------------------
 
 

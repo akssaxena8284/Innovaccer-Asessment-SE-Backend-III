@@ -1,5 +1,6 @@
 """Status page for operators. Counts, codes and opaque IDs only, never member details."""
 
+from datetime import UTC
 from html import escape
 
 STYLE = """
@@ -14,7 +15,7 @@ def _cell(value):
     if isinstance(value, list):
         value = ", ".join(map(str, value))
     if hasattr(value, "strftime"):
-        value = value.strftime("%Y-%m-%d %H:%M:%S UTC")
+        value = value.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
     return escape("" if value is None else str(value))
 
 
