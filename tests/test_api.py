@@ -129,3 +129,12 @@ def test_admin_page_times_are_really_utc():
 
     local = datetime(2026, 12, 28, 23, 0, tzinfo=timezone(timedelta(hours=8)))
     assert _cell(local) == "2026-12-28 15:00:00 UTC"
+
+
+def test_status_page_can_be_opened_for_one_synthetic_tenant_only(client, admin, monkeypatch):
+    ingest(client, admin, member(1))
+    monkeypatch.setenv("PUBLIC_STATUS_TENANT", "alpha")
+    assert "Ingest status: alpha" in client.get("/admin").text
+    assert client.get("/", follow_redirects=False).headers["location"] == "/admin"
+    assert client.get("/v1/admin/status").status_code == 401
+    assert client.get("/admin", auth=("admin", "wrong")).status_code == 401

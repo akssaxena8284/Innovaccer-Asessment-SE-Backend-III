@@ -59,6 +59,9 @@ def admin(caller: Caller = Depends(reader)):
 
 def admin_page(request: Request, login: HTTPBasicCredentials | None = Depends(basic)):
     """Browsers cannot send a custom header, so the page takes an admin key as the password."""
+    demo = os.environ.get("PUBLIC_STATUS_TENANT")
+    if login is None and demo:  # For a demo on synthetic data. The page has no member details.
+        return Caller(demo, "public", "public")
     caller = _lookup(request, login.password if login else None)
     if caller is None or caller.role != "admin":
         raise HTTPException(401, "admin key required", {"WWW-Authenticate": "Basic"})

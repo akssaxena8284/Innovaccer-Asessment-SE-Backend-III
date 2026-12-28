@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Histogram, generate_latest
 from prometheus_client import Counter as Metric
 from pydantic import BaseModel, Field
@@ -88,6 +88,11 @@ async def observe(request: Request, call_next):
 
 
 # --- operations -------------------------------------------------------------
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return RedirectResponse("/admin")
 
 
 @app.get("/healthz")
