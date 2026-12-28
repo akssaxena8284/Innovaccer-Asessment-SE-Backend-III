@@ -4,3 +4,8 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint]
+# B008: Depends() in defaults is how FastAPI injects dependencies.
+# BLE001: the two broad catches log the type only and return 500 or 503.
+ignore = ["B008", "BLE001"]

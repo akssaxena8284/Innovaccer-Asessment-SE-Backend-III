@@ -62,7 +62,7 @@ class Result:
     issues: list = field(default_factory=list)  # (mbr_id, code)
 
 
-def _formal_names(name):
+def formal_names(name):
     name = name.casefold()
     return FORMAL.get(name, set()) | {name}
 
@@ -98,7 +98,7 @@ def _compare(a, b):
         y["last_name"].casefold(), y["sex"], y["birth_year"],
     ):  # fmt: skip
         return None, []
-    if not _formal_names(x["first_name"]) & _formal_names(y["first_name"]):
+    if not formal_names(x["first_name"]) & formal_names(y["first_name"]):
         return None, []
     evidence = ["name", "sex", "birth_year"]
     for name in ("phone", "last_contact_at"):
