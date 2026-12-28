@@ -3,7 +3,7 @@ import logging
 import os
 import time
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from datetime import date, datetime
@@ -249,7 +249,31 @@ def current_settings(tenant):
     history = store.priority_history(tenant)
     if not history:
         return priority.Settings()
-    return priority.Settings(*(history[0][k] for k in ("enabled", "boost", "window_days")))
+    names = ("enabled", "boost", "window_days", "bilingual_managers")
+    return priority.Settings(**{name: history[0][name] for name in names})
+
+
+def one_list(care_manager, records, settings, boost):
+    dial, other = [], []
+    for record in priority.rank(records, boost):
+        reason = priority.dial_block(record)
+        shown = {
+            "golden_id": record["golden_id"],
+            "score": round(priority.score(record, boost), 2),
+            "language_flag": priority.language_flag(record, settings),
+            **{name: record[name] for name in WORKLIST_FIELDS},
+        }
+        (other if reason else dial).append({"reason": reason, **shown} if reason else shown)
+    left_out = Counter(reason for r in records for reason in r["suppressed_by"])
+    left_out["no_gap"] = sum(r["contactable"] and not r["gaps"] for r in records)
+    return {
+        "care_manager": care_manager,
+        "callable": len(dial),
+        "items": [{"rank": n, **item} for n, item in enumerate(dial[:TODAY_SIZE], 1)],
+        "alternate_channel_total": len(other),
+        "alternate_channel": other[:TODAY_SIZE],
+        "left_out": +left_out,  # Unary plus drops zero counts.
+    }
 
 
 def build_today(tenant, as_of, care_manager):
@@ -260,32 +284,16 @@ def build_today(tenant, as_of, care_manager):
     rows = store.caseload(tenant, care_manager) if care_manager else store.everyone(tenant)
     if care_manager and not rows:
         raise HTTPException(404, "care manager not found")
-    records = [{**r["data"], "golden_id": r["golden_id"]} for r in rows]
-    ranked = priority.rank([r for r in records if priority.can_call(r)], boost)
-    left_out = Counter(reason for r in records for reason in r["suppressed_by"])
-    for record in records:
-        if record["contactable"] and not priority.can_call(record):
-            action = priority.next_action(record)
-            reason = {"find_phone": "needs_phone", "text": "text_only"}.get(action, "no_gap")
-            left_out[reason if record["gaps"] else "no_gap"] += 1
+    caseloads = defaultdict(list)
+    for row in rows:
+        manager = row["data"]["care_manager"] or "Unassigned"
+        caseloads[manager].append({**row["data"], "golden_id": row["golden_id"]})
     return {
         "as_of": as_of,
         "days_left": priority.days_left(as_of),
         "boost_active": boost != 1.0,
         "boost": boost,
-        "care_manager": care_manager,
-        "callable": len(ranked),
-        "left_out": left_out,
-        "items": [
-            {
-                "rank": number,
-                "golden_id": record["golden_id"],
-                "score": round(priority.score(record, boost), 2),
-                "care_manager": record["care_manager"],
-                **{name: record[name] for name in WORKLIST_FIELDS},
-            }
-            for number, record in enumerate(ranked[:TODAY_SIZE], 1)
-        ],
+        "lists": [one_list(m, caseloads[m], settings, boost) for m in sorted(caseloads)],
     }
 
 
@@ -295,7 +303,7 @@ def get_today(
     care_manager: str | None = None,
     caller: auth.Caller = Depends(auth.reader),
 ):
-    """The 20 members to call today. as_of shows the list as another date would rank it."""
+    """Up to 20 members to call today for each care manager. as_of shows the list as another date would rank it."""
     return build_today(caller.tenant, as_of, care_manager)
 
 
@@ -312,6 +320,7 @@ class PrioritySettings(BaseModel):
     enabled: bool
     boost: float = Field(ge=1, le=10, allow_inf_nan=False)
     window_days: int = Field(ge=0, le=366)
+    bilingual_managers: list[str] | None = None
 
 
 @app.get("/v1/admin/priority-settings")

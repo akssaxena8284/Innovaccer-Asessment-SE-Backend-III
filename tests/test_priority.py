@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.priority import Settings, boost_for, can_call, days_left, next_action, rank, score
+from app.priority import Settings, boost_for, days_left, dial_block, next_action, rank, score
 
 
 def rec(anchor, tier=2, gaps=1, maybe=0, last=None, **extra):
@@ -52,10 +52,6 @@ def test_next_action():
 
 
 # --- Today's 20 -------------------------------------------------------------
-
-
-def callable_rec(anchor, **changes):
-    return rec(anchor, channels=["phone"], phone="+1", last_contact_outcome="voicemail") | changes
 
 
 @pytest.mark.parametrize(
@@ -108,10 +104,12 @@ def test_boost_lifts_open_gaps_above_possibly_closed_ones():
     assert score(maybe, 1.5) == score(maybe)
 
 
-def test_only_members_we_can_phone_are_callable():
-    assert can_call(callable_rec("a"))
-    assert not can_call(callable_rec("a", phone=None))
-    assert not can_call(callable_rec("a", last_contact_outcome="wrong_number"))
-    assert not can_call(callable_rec("a", channels=["sms"]))
-    assert not can_call(callable_rec("a", contactable=False, channels=[]))
-    assert not can_call(callable_rec("a", gaps=[]))
+def test_reasons_a_member_gets_no_dial_slot():
+    def block(**changes):
+        base = {"channels": ["phone"], "phone": "+1", "last_contact_outcome": "voicemail"}
+        return dial_block({**base, **changes})
+
+    assert block() is None
+    assert block(phone=None) == "no_valid_phone"
+    assert block(last_contact_outcome="wrong_number") == "wrong_number"
+    assert block(channels=["sms"]) == "text_only"

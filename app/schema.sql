@@ -116,6 +116,7 @@ CREATE TABLE IF NOT EXISTS priority_setting (
     enabled boolean NOT NULL,
     boost double precision NOT NULL,
     window_days int NOT NULL,
+    bilingual_managers text[],
     actor text NOT NULL,
     at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, id)

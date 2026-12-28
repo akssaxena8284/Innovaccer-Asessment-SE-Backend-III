@@ -9,6 +9,7 @@ class Settings:
     enabled: bool = True
     boost: float = 1.5
     window_days: int = 30
+    bilingual_managers: tuple | None = None  # None: the plan has not told us yet.
 
 
 def open_count(record):
@@ -49,5 +50,20 @@ def next_action(record):
     return "call" if "phone" in record["channels"] else "text"
 
 
-def can_call(record):
-    return bool(record["contactable"] and record["gaps"]) and next_action(record) == "call"
+def dial_block(record):
+    """Why a contactable member cannot have a dial slot, or None if we can phone them."""
+    if "phone" not in record["channels"]:
+        return "text_only"
+    if not record["phone"]:
+        return "no_valid_phone"
+    return "wrong_number" if record["last_contact_outcome"] == "wrong_number" else None
+
+
+def language_flag(record, settings):
+    """Spanish-preferring members belong with a bilingual care manager. Flag, never reassign."""
+    if (record["preferred_language"] or "").casefold() != "es":
+        return None
+    if settings.bilingual_managers is None:
+        return "confirm_bilingual"
+    known = record["care_manager"] in settings.bilingual_managers
+    return None if known else "needs_bilingual_manager"

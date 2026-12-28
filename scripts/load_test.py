@@ -9,6 +9,7 @@ from pathlib import Path
 
 from app import store
 from app.ingest import ingest
+from app.main import build_today
 
 MEMBERS, PAGE, MANAGERS = 97_000, 100, 200
 TENANT = "load-test"
@@ -56,5 +57,7 @@ if __name__ == "__main__":
     timed("lookup", lambda: store.find_member(TENANT, "SYN-M-012345"))
     timed("search", lambda: store.search(TENANT, {"last_name": "nwosu12"}, 25, 0))
     timed("status", lambda: store.status(TENANT))
+    timed("today's 20, whole plan", lambda: build_today(TENANT, None, None))
+    timed("today's 20, one manager", lambda: build_today(TENANT, None, "Manager 7"))
     print("peak memory MB:", resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024)
     store.close_pool()
