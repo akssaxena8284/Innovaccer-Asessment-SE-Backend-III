@@ -10,6 +10,7 @@ contacted.** Six are opted out and three are deceased.
 ## Live demo
 
 - Status page: https://cedar-ridge-members.onrender.com/admin
+- Today's 20: https://cedar-ridge-members.onrender.com/today. Any user name, password `demo-reader`.
 - API docs: https://cedar-ridge-members.onrender.com/docs. Select **Authorize** and enter `demo-reader`
   under `APIKeyHeader`. This key can only read the synthetic data.
 
@@ -57,6 +58,8 @@ Send the key as `X-API-Key`. Interactive docs are at `/docs`.
 | `GET /v1/members/{golden_id or mbr_id}` | reader | One golden record, with the source of each value |
 | `POST /v1/members/search` | reader | By name, birth year, phone or member ID. POST keeps names out of URLs |
 | `GET /v1/worklist?care_manager=Alvarez R.` | reader | Ranked members, plus counts of who was left out and why |
+| `GET /v1/today`, `/today` | reader | Up to 20 calls per care manager. Optional `care_manager` and `as_of=YYYY-MM-DD` |
+| `GET`, `PUT /v1/admin/priority-settings` | admin | Boost on or off, size, window, bilingual managers |
 | `POST /v1/admin/match-decisions` | admin | Link a possible match, or split a wrong merge |
 | `GET /v1/admin/status`, `/admin` | admin | Runs, counts, rejects, exceptions, matches |
 | `/healthz`, `/readyz`, `/metrics` | none | Operations |
@@ -81,6 +84,37 @@ Send the key as `X-API-Key`. Interactive docs are at `/docs`.
   usable phone or a `wrong_number` outcome stay listed with `next_action: find_phone`.
 - **Claims:** a matching claim marks a gap `possibly_closed`, never closed. CBP is excluded because a
   claim does not prove blood pressure was controlled.
+
+## Today's 20
+
+Each care manager gets the 20 highest-scoring members they can phone.
+
+- **Score:** 10 × risk tier + number of open gaps. This gives the same order as the full worklist.
+- **Deadline boost:** with fewer than 30 days left in the year (2 to 31 December), members with at least one
+  open gap score 1.5×. "Today" is the date in US Eastern time.
+- **The boost moves nobody in the current data,** because every callable member has an open gap. It
+  matters once claims mark all of a member's gaps `possibly_closed`.
+- **No list reaches 20 with the current data.** Care managers have 8 to 16 callable members each.
+- **No working phone:** 29 members are listed under "Reach another way" with the reason, not given a call slot.
+- **Language:** Spanish-preferring members who are not with a known bilingual manager are flagged, never moved.
+  Until the roster is supplied, all of them read `confirm_bilingual`.
+- **Recent contact:** nobody is skipped for it. Longest since contact breaks ties.
+
+**Why it cannot go stale.** Rankings are computed from the golden records on every request. There is no
+stored rank or cache to refresh, so a new opt-out, date or setting shows in the next response. The cost is
+speed at full size: with 97,000 members one manager's list takes 0.05 s, but all 200 lists together take 5 s.
+
+**Change settings without a redeploy.** Each change is kept with who made it. Send every field, because a
+change replaces the whole setting:
+
+```sh
+curl -X PUT -H "X-API-Key: $ADMIN_KEY" -H "Content-Type: application/json" \
+  -d '{"enabled": true, "boost": 1.5, "window_days": 30, "bilingual_managers": ["Name One"]}' \
+  https://cedar-ridge-members.onrender.com/v1/admin/priority-settings
+```
+
+**Roll back.** Send `"enabled": false` to stop the boost, or redeploy the previous commit. The only
+database change is one new table, which the previous version ignores.
 
 ## Data issues found
 
