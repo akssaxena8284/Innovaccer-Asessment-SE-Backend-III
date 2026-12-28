@@ -94,7 +94,7 @@ Each care manager gets the 20 highest-scoring members they can phone.
   open gap score 1.5×. "Today" is the date in US Eastern time.
 - **The boost moves nobody in the current data,** because every callable member has an open gap. It
   matters once claims mark all of a member's gaps `possibly_closed`.
-- **No list reaches 20 with the current data.** Care managers have 8 to 16 callable members each.
+- **No list reaches 20 with the current data.** Care managers have 8 to 16 callable members each. The page says why.
 - **No working phone:** 29 members are listed under "Reach another way" with the reason, not given a call slot.
 - **Language:** Spanish-preferring members who are not with a known bilingual manager are flagged, never moved.
   Until the roster is supplied, all of them read `confirm_bilingual`.
@@ -135,7 +135,8 @@ database change is one new table, which the previous version ignores.
 
 1. The export has no Medicare Beneficiary Identifier or full birth date, so the agreed MBI + birth date rule
    cannot run. Are the five matching fields above enough to merge automatically?
-2. Risk tier 4 is the highest. The field dictionary does not say.
+2. Risk tier 4 is the highest. Rachel believes so, but the field dictionary says only "risk stratification
+   level", so this still needs a written definition.
 3. `open_gaps`, care manager and risk tier are true as of `snapshot_date`.
 4. A gap one duplicate reports and the other does not is still open.
 

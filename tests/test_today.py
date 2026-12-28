@@ -181,3 +181,13 @@ def test_page_shows_the_same_members_escaped(client, admin, name):
     page = client.get(f"/today?as_of={LATE}", auth=("team", "alpha-reader"))
     assert page.status_code == 200 and "Testcase" in page.text and "Nophone" in page.text
     assert "3 days left" in page.text and "<script>" not in page.text
+
+
+def test_page_explains_a_short_list_and_only_a_short_list(client, admin):
+    def text():
+        return client.get(f"/today?as_of={LATE}", auth=("team", "alpha-reader")).text
+
+    ingest(client, admin, *[member(n, last_name=f"A{n}") for n in range(1, 4)])
+    assert "Fewer than 20 because these are all the members who can be phoned today." in text()
+    ingest(client, admin, *[member(n, last_name=f"A{n}") for n in range(4, 25)])
+    assert "Fewer than 20" not in text()

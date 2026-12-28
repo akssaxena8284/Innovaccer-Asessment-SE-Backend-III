@@ -94,6 +94,11 @@ def _section(number, group):
     return (
         f"<section id=m{number}><h2>{escape(group['care_manager'])}</h2>"
         f"<h3>Call today ({len(group['items'])} of {group['callable']})</h3>"
+        + (
+            "<p>Fewer than 20 because these are all the members who can be phoned today.</p>"
+            if 0 < group["callable"] < 20
+            else ""
+        )
         + (calls if group["items"] else "<p>No members to call.</p>")
         + other
         + (f"<p>Left out: {escape(out)}.</p>" if out else "")
